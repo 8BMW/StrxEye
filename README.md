@@ -10,148 +10,180 @@
 
 # STRX EYE
 
-STRX EYE is a local-first OSINT and threat-intelligence workbench for domains,
-IP addresses, AS numbers, file hashes, malware families and companies. 26
-collectors draw on 44 public sources, 39 of them without an API key: DNS, RDAP
-registries, Certificate Transparency, passive DNS, BGP and RPKI, Shodan
-InternetDB, 13 block lists, 6 DNS block lists, CISA KEV, EPSS, GreyNoise,
-urlscan.io, AlienVault OTX, abuse.ch, Malpedia, AbuseIPDB, VirusTotal, GLEIF and
-the Internet Archive.
+STRX EYE is a desktop app for open-source intelligence (OSINT) and threat analysis.
+It brings public records, threat reports and the evidence behind them into one place.
 
-Every fact keeps its source, UTC timestamp, confidence and the raw response it
-was parsed from. Results come together as a graph, a timeline, a threat summary,
-a malware view and full-text search. Watched targets are re-collected on a
-schedule, with alerts when something changes. Everything exports to HTML, JSON,
-CSV or STIX 2.1.
+Say an IP address shows up in an alert. You can see which sources flagged it,
+check when they reported it and open the original response before you write your report.
 
-It runs as a Windows desktop app with an installer and auto-update, as portable
-builds for Linux and macOS, and as a Python package with the `strxeye`
-command-line tool. All of them share one engine and one local database.
+**Windows, Linux and macOS** · **44 public sources** · **39 work without an API key**
+
+[Download the latest release](https://github.com/8BMW/StrxEye/releases/latest) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Report an issue](https://github.com/8BMW/StrxEye/issues)
 
 <p align="center">
-  <img src="docs/media/demo.gif" alt="Creating an investigation, collecting on an IP address, reviewing its threat signals, graph, timeline and report" width="900">
+  <img src="docs/media/demo.gif" alt="A case in STRX EYE, from the first IP alert to the graph and final report" width="900">
   <br>
-  <sub>40-second walkthrough recorded from the app: a new case, live collection on an IP from an alert, the botnet C2 hit in Threats, the Emotet profile from Malpedia in the Malware tab, the graph and the report. <a href="docs/media/demo.mp4">MP4 version</a>.</sub>
+  <sub>See how a case moves from an IP alert to a finished report. <a href="docs/media/demo.mp4">Watch the 40-second demo</a>.</sub>
 </p>
 
 ## Contents
 
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Sources](#sources)
-- [Command line](#command-line)
-- [Limitations](#limitations)
-- [Development](#development)
+[Installation](#installation) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [Sources](#sources) · [Command line](#command-line) · [Data storage](#where-data-is-stored) · [Limitations](#limitations) · [Development](#development)
+
+## Installation
+
+Choose the file for your system on the [releases page](https://github.com/8BMW/StrxEye/releases/latest).
+The desktop builds include the engine. You only need Python if you install the package yourself.
+
+| System | What to download | How to open it |
+| --- | --- | --- |
+| Windows 10 or 11 | `STRX-EYE-Setup-<version>.exe` or the portable ZIP | Run the installer for your account, or extract the ZIP and open `STRX EYE.exe`. The installer can add `strxeye` to your PATH. |
+| Linux | Linux `.tar.gz` | Extract the archive and run `STRX EYE/STRX EYE`. The app opens in your default browser. |
+| macOS | macOS `.tar.gz` | Extract the archive and open `STRX EYE/STRX EYE`. |
+
+On Linux and macOS, the command-line tool is in `STRX EYE/strxeye`.
+
+> [!NOTE]
+> The builds are unsigned. Windows SmartScreen or macOS Gatekeeper may show a warning.
+> Each release includes `SHA256SUMS.txt` so you can check the file you downloaded.
+
+<details>
+<summary>Check your download</summary>
+
+Save `SHA256SUMS.txt` in the same folder as your download. On Linux, run this from that folder.
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+On Windows, replace the example filename with yours and compare the result with the entry in `SHA256SUMS.txt`.
+
+```powershell
+Get-FileHash .\STRX-EYE-Setup-1.0.0.exe -Algorithm SHA256
+```
+
+If the checksums differ, stop and download the file again from the release page.
+
+</details>
+
+<details>
+<summary>Install with Python 3.12 or later</summary>
+
+This example installs version 1.0.0. For a newer version, use the wheel URL from that release.
+
+```bash
+pip install "strxeye[desktop] @ https://github.com/8BMW/StrxEye/releases/download/v1.0.0/strxeye-1.0.0-py3-none-any.whl"
+strxeye-desktop
+```
+
+</details>
+
+On Windows, STRX EYE checks GitHub for updates when it starts. Go to **Settings → Updates**
+to install a new version or turn off automatic checks. The app checks the installer’s SHA-256
+against the release checksum before it runs.
+
+## Quick start
+
+You can try your first case without an account or an API key.
+
+1. Choose **New investigation**, give the case a name and record what you have permission to check.
+2. Open **Collect**, enter `example.com` and keep the default passive settings.
+3. Check the results as they come in. If a source fails, the app shows the reason.
+4. Open **Graph** and select a connection to see where it came from. Open **Evidence** to read the original response.
+5. Go to **Report** and export an HTML copy of the case.
+
+You can also start with an IP address, an autonomous system number (ASN), a file hash,
+a company name or a malware family. See [Sources](#sources) for the inputs each collector accepts.
+
+To follow changes over time, open **Monitoring** in the **Collect** tab. You’ll find new changes under **Alerts**.
 
 ## Features
 
-**Collection**
-- 26 collectors and 44 sources across DNS, registration data, certificates,
-  passive DNS, routing, open ports, block lists, threat reports, malware
-  intelligence, reputation, company registries and web archives. The full list
-  is under [Sources](#sources).
-- Passive by default. Nothing contacts the target unless you allow direct
-  collection for a run. There is no port scanning.
-- Expansion: a domain's IPs get ownership, routing, block-list and open-port
-  lookups, and any malware family that turns up gets its Malpedia profile (and
-  its known C2 infrastructure from ThreatFox, with an abuse.ch key).
-- Concurrent collectors with per-collector timeouts, retries, rate limits and
-  cancellation. A failed source is reported as failed, never silently skipped.
+### Check the evidence
 
-**Evidence you can check**
-- Every observation records its collector, method, UTC time and confidence, and
-  links to the stored raw response (DNS answer, RDAP JSON, CT entry), which is
-  identified by its SHA-256.
-- Relationships seen by a source are kept apart from links STRX EYE suggests
-  itself (shared IP, shared certificate, likely hosting provider). Suggested links
-  are drawn dashed, carry low confidence and come with a written reason.
+Each finding includes its source, the collection method, the time in UTC and a confidence level.
+You can open the original response and check its SHA-256 hash. Search works across all your cases,
+including the raw responses.
 
-**Monitoring**
-- Watch any target to have it re-collected every few hours, daily or weekly.
-  Each run is compared with the previous one, and real changes become alerts:
-  a new block listing, DNS, nameserver or mail changes, new subdomains, a new
-  certificate, open ports, registrar or RPKI changes.
-- Only (collector, target) pairs that succeeded in both runs are compared, so a
-  source outage or a newly expanded IP never shows up as a change.
-- Watches run while the app is open; `strxeye monitor run` covers Task
-  Scheduler or cron when it is not.
+The graph uses dashed lines for connections the app suggests. Select one to see the reason.
+For example, two domains can share an IP address because they use the same hosting provider.
+That alone tells you very little about who runs them.
 
-**Malware intelligence**
-- Malware families from Feodo Tracker, SSLBL, OTX, VirusTotal, ThreatFox and
-  MalwareBazaar, profiled from Malpedia: aliases, description, references and
-  threat-actor attribution (labelled as an assessment, not a fact).
-- The Malware view lists each family with the infrastructure tied to it and the
-  sources behind every link. Investigate a family directly with `malware:Name`.
-- Guessed CVEs are checked against CISA's known-exploited catalogue and scored
-  with EPSS.
+<details>
+<summary>How STRX EYE weighs a connection</summary>
 
-**Correlation that avoids false links**
-- Strong signals (a shared analytics or ad account ID, the same self-hosted
-  nameserver, the same non-redacted registrant organisation) produce
-  "likely same operator" links. Weak ones (shared IP or certificate) only
-  produce "shared infrastructure".
-- Shared IPs on CDNs, large clouds and mass shared hosting, multi-tenant
-  certificates, big DNS providers and privacy-service registrants are
-  suppressed. The graph lists what was deliberately not linked, and why.
-- Independent signals combine (1 − ∏(1 − w)) and every inferred link explains
-  itself.
+A shared analytics account, a self-hosted nameserver or a matching registrant organization can
+suggest a common operator. A shared IP address or certificate only suggests shared infrastructure.
 
-**Analysis**
-- Interactive graph with type filters, folding, clusters, shortest path between
-  any two entities, provenance on every edge, and PNG/SVG/JSON export.
-- Threats view: block-list hits, OTX mentions, VirusTotal detections and exposure
-  signals in one place. Severity follows fixed, documented rules; there is no
-  opaque risk score.
-- Timeline of registrations, certificate validity, passive DNS sightings, archive
-  captures and threat reports.
-- Full-text search across every investigation, including raw evidence.
-- Run history with diffs. A source that failed in either run is left out of the
-  comparison, so an outage does not look like a change.
+The graph filters out common sources of misleading links, including large hosting providers,
+CDNs, shared certificates, public DNS providers and registration privacy services. It explains
+which links it left out and why. The formula for combining independent signals is `1 − ∏(1 − w)`.
 
-**Reporting and exchange**
-- HTML report (printable to PDF), JSON, CSV, and a STIX 2.1 bundle for OpenCTI,
-  MISP or a TAXII server.
-- Reports keep observations, inferred links and rule-based findings in separate,
-  labelled sections.
+</details>
 
-**Plugins**
-- `strxeye plugins new NAME` generates a working collector package with a
-  passing test. Installed plugins are not loaded until you trust that exact
-  version, in the app or the CLI.
+### Review a case
 
-**Privacy and security**
-- Everything is stored in one local SQLite file. No account, no telemetry.
-- Optional API keys live in the OS keychain, never in files.
-- The local engine listens on loopback only and requires a per-launch token.
-  Direct collectors refuse private and internal addresses (SSRF protection).
-  See [SECURITY.md](SECURITY.md).
+| View | What you can do |
+| --- | --- |
+| **Threats** | Review block list matches, OTX mentions and VirusTotal detections. Documented rules determine severity. |
+| **Graph** | Filter by type, collapse groups or follow the shortest path between two items. Save the graph as PNG, SVG or JSON. |
+| **Timeline** | See when a domain was registered, a certificate was valid or a threat report appeared. You can also review DNS history and archived pages. |
+| **Malware** | Read Malpedia profiles, check aliases and references, and see which source connected a malware family to a finding. |
+| **Report** | Export HTML, JSON, CSV or STIX 2.1. Reports label observations, suggested links and rule-based findings separately. |
+
+You can print an HTML report to PDF or import a STIX bundle into tools such as OpenCTI or MISP.
+
+### Track changes
+
+Schedule checks every few hours, daily or weekly. Alerts cover changes to DNS and mail records,
+certificates, subdomains, block lists, reported ports, registration and routing data.
+
+STRX EYE compares a result only if the same source returned data for the same item in both runs.
+If a source goes offline, you’ll see a collection error instead of a change alert.
+
+Keep the app open for scheduled checks, or use Task Scheduler or cron to run `strxeye monitor run`.
+
+### Privacy and security
+
+Case data stays in a local SQLite database. STRX EYE has no telemetry and requires no account.
+The app still sends queries to the sources you select. Collection is passive by default.
+Direct HTTP and TLS checks require your permission for that run. STRX EYE does not scan ports.
+
+The operating system’s keychain stores API keys. The local engine listens only on the loopback
+interface and uses a new token each time it starts. Direct checks block private and internal
+addresses. See [SECURITY.md](SECURITY.md) for details.
 
 ## Screenshots
 
-All screenshots come from the running app on data collected from the live sources
-listed below, at version 1.0.0. The demo cases are python.org's public
-infrastructure, two botnet C2 servers currently listed by abuse.ch with a Tor
-exit for comparison, and Cloudflare as a supplier.
+These examples come from STRX EYE 1.0.0. The data reflects what the sources reported when the screenshots were taken.
 
-**Windows desktop app**: the packaged `STRX EYE.exe`, a native window running the bundled engine.
+**Desktop overview**
+
+The Windows app shows four investigations and their status.
 
 <img src="docs/media/desktop-window.png" alt="STRX EYE desktop window on Windows showing the overview of four investigations" width="900">
 
-**Graph**: python.org's hosting, coloured by cluster, with the shortest path from the domain to its CDN's AS highlighted. The panel on the right shows the selected AS and every observation behind it.
+**Investigation graph**
+
+The highlighted path connects python.org to its content delivery network. The panel on the right shows the evidence for the selected item.
 
 <img src="docs/media/graph.png" alt="Investigation graph with clusters and a highlighted shortest path" width="900">
 
-**Threats**: two IPs from an alert queue are on the abuse.ch Feodo Tracker (Emotet and QakBot C2). Banner-based CVE guesses are grouped and marked as unverified.
+<details>
+<summary>Threats and malware profiles</summary>
+
+Feodo Tracker flagged two IP addresses in this case. The Threats view labels possible vulnerabilities as unverified.
 
 <img src="docs/media/threats.png" alt="Threats view with high-severity block-list hits" width="900">
 
-**Malware**: the families behind those IPs, profiled from Malpedia with aliases and attribution, and the infrastructure each is tied to.
+The Malware view shows the Emotet and QakBot profiles and the sources behind each connection.
 
 <img src="docs/media/malware.png" alt="Malware view with Emotet and QakBot profiles and linked C2 IPs" width="900">
 
-**Entity detail and evidence**: each value shows which source reported it and when, with a link to the stored raw response.
+</details>
+
+<details>
+<summary>Evidence, timeline, reports, monitoring and settings</summary>
 
 <table>
   <tr>
@@ -184,65 +216,18 @@ exit for comparison, and Cloudflare as a supplier.
   </tr>
 </table>
 
-## Installation
-
-**Windows 10/11:** download `STRX-EYE-Setup-<version>.exe` from
-[Releases](https://github.com/8BMW/StrxEye/releases/latest) and run it. It
-installs for your user account, so no administrator rights are needed, and can add
-the `strxeye` command to your PATH. A portable zip is published alongside it.
-The installer is not code-signed yet, so SmartScreen may show "Windows protected
-your PC". If the checksum matches (see below), choose *More info → Run anyway*.
-
-**Linux / macOS:** download the `.tar.gz` for your platform from
-[Releases](https://github.com/8BMW/StrxEye/releases/latest), extract it, and run
-`STRX EYE/STRX EYE` for the desktop app or `STRX EYE/strxeye` for the CLI. On
-Linux the app opens its interface in your default browser. On macOS, allow it
-under *System Settings → Privacy & Security* the first time.
-
-**Python (any OS, 3.12+):**
-
-```bash
-pip install "strxeye[desktop] @ https://github.com/8BMW/StrxEye/releases/download/v1.0.0/strxeye-1.0.0-py3-none-any.whl"
-strxeye-desktop
-```
-
-**Updates:** the Windows app checks GitHub Releases when it starts. You can
-download and install a new version from *Settings → Updates*. The installer only
-runs if its SHA-256 matches the checksum file published with the release. You can
-turn the check off in Settings. Python installs update with `pip install -U`.
-
-**Verifying downloads:** each release includes `SHA256SUMS.txt`.
-
-```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing
-```
-
-```powershell
-Get-FileHash .\STRX-EYE-Setup-1.0.0.exe -Algorithm SHA256
-```
-
-## Quick start
-
-1. Open STRX EYE and choose **New investigation**. Give it a name and note the
-   scope you are authorised for.
-2. In **Collect**, enter a target: `example.com`, `8.8.8.8`, `AS13335`, a file
-   hash, `org:Company Name` or `malware:Family`. Applicable collectors are pre-selected. Keep
-   *Expand discovered IPs* on for domains.
-3. Watch each collector finish. Failures show the reason, such as "crt.sh returned
-   HTTP 502".
-4. Review **Threats** first, then **Graph** and **Timeline**. Click any value to
-   see where it came from, and *evidence* to see the raw response.
-5. Export from **Report**: HTML for people, STIX for platforms.
-
-6. To keep an eye on a target, add it under **Monitoring** on the Collect tab.
-   Changes appear under **Alerts**.
-
-API keys are optional and free for every service listed: abuse.ch (one Auth-Key
-for ThreatFox, URLhaus and MalwareBazaar), AbuseIPDB and VirusTotal; an OTX key
-raises OTX limits. Add them under *Settings → API keys* or with
-`strxeye keys set abusech`.
+</details>
 
 ## Sources
+
+STRX EYE uses 26 collectors to check 44 public sources. The collectors run in parallel.
+Each has its own timeout, retry settings and rate limits. You can cancel a run at any time.
+
+**API keys**
+
+You can use 39 sources without a key. VirusTotal, AbuseIPDB and the abuse.ch services in the table
+require keys. One abuse.ch key covers ThreatFox, URLhaus and MalwareBazaar. An OTX key raises the request limit.
+Add keys under **Settings → API keys** or use `strxeye keys set abusech` for abuse.ch.
 
 | Collector | Accepts | Collects | Sources | Key |
 |---|---|---|---|---|
@@ -273,16 +258,17 @@ raises OTX limits. Add them under *Settings → API keys* or with
 | `http` *(direct)* | domain, URL | status, redirects, security headers, cookie flags, technologies, tracking IDs, robots.txt | the target | – |
 | `tls` *(direct)* | domain, URL | served certificate, protocol, validation; SSLBL check | the target, abuse.ch SSLBL | – |
 
-Lists are downloaded whole and matched locally, so the IPs and domains you check
-are never sent to the list operators. DNS block lists are queried through your
-own resolver.
+**How lookups work**
 
-**Out of scope:** STRX EYE does not search for private individuals. There is no
-people search, no phone-number lookup, no personal emails and no social-media
-profiling. That data mostly comes from breaches and data brokers, and making it
-searchable enables stalking. Company research uses the official GLEIF register and
-keeps organisation-level fields only. Personal RDAP contact data and HTTP cookie
-values are never stored.
+- STRX EYE downloads full block lists and checks them locally. DNS block list queries go through your DNS resolver.
+- When you expand a domain’s IP addresses, the app also checks ownership, routing, block lists and public port records.
+- The Malware view uses Malpedia profiles. With an abuse.ch key, it can also show links reported by ThreatFox.
+- STRX EYE checks possible CVEs against CISA’s Known Exploited Vulnerabilities catalog and shows EPSS scores. These matches still need verification.
+
+**Personal data**
+
+STRX EYE does not search for people, phone numbers, personal email addresses or social media profiles.
+Company searches use GLEIF and keep only organization records. The app discards personal RDAP contact details and HTTP cookie values.
 
 ## Command line
 
@@ -307,9 +293,15 @@ strxeye search 185.220.101                  # across all investigations
 strxeye report 3fa2 --format stix -o case.stix.json
 ```
 
-Every data command accepts `--json`. Exit codes: `0` success (including "nothing
-found"), `1` some collectors failed, `2` invalid input, `3` all collectors failed,
-`4` not found. Run `strxeye --help` for the full command list.
+Use `--json` with any data command. Run `strxeye --help` for the full list of commands.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | The command succeeded, even if it found no results. |
+| `1` | Some collectors failed. |
+| `2` | The input was invalid. |
+| `3` | All collectors failed. |
+| `4` | The requested item was not found. |
 
 ## Where data is stored
 
@@ -318,40 +310,26 @@ found"), `1` some collectors failed, `2` invalid input, `3` all collectors faile
 | Config | `%LOCALAPPDATA%\strxeye\config.toml` | `~/.config/strxeye/` | `~/Library/Application Support/strxeye/` |
 | Database, feed cache, logs | `%LOCALAPPDATA%\strxeye\` | `~/.local/share/strxeye/` | `~/Library/Application Support/strxeye/` |
 
-Set `STRXEYE_HOME` to keep a workspace in its own folder, for example one per
-engagement. Deleting an investigation erases it with SQLite `secure_delete` and
-compacts the file. Copies kept by backups or sync tools are outside the
-application's reach.
+Set `STRXEYE_HOME` to use a separate folder for each project. When you delete a case,
+STRX EYE uses SQLite’s `secure_delete` and compacts the database. Backups and synced copies may still contain the case.
 
 ## Limitations
 
-- **Missing data is not evidence of absence.** Sources have gaps, delays and rate
-  limits. STRX EYE reports each failure rather than hiding it.
-- **crt.sh is often overloaded** and returns HTTP 502. Cert Spotter covers
-  unexpired certificates in the meantime; re-run later for the full history.
-- **Passive DNS** (mnemonic) has partial coverage and is capped at 200 records
-  per query.
-- **InternetDB** can be weeks old. Its CVEs are guesses based on software
-  versions, so they are shown as unverified with low confidence.
-- **OTX pulses** are community submissions. A mention is a lead, not proof. When
-  OTX allow-lists an indicator (for example a popular domain), its pulses are
-  counted but not imported.
-- **VirusTotal** free keys allow 4 requests a minute; the collector waits.
-- **Free tiers:** HackerTarget allows 50 queries a day and GreyNoise Community
-  covers IPv4 only, with daily limits. When a quota runs out the collector
-  reports an error instead of returning nothing.
-- **DNS block lists** answer only some resolvers. Spamhaus refuses queries from
-  large public resolvers, and those refusals are reported, not read as a listing.
-- **Malpedia attribution** summarises published research. It is shown as an
-  assessment.
-- **Monitoring** runs only while STRX EYE is open, unless you schedule
-  `strxeye monitor run`.
-- **GLEIF** searches by name, so results are candidates until you confirm them.
-- **Clusters and paths** describe the collected graph, not the real world. Shared
-  hosting is not shared ownership.
-- **Not code-signed yet:** SmartScreen and Gatekeeper warn on first launch.
-- **Not included yet:** pushing to TAXII servers, multi-user collaboration,
-  and direct PDF export (print the HTML report instead).
+A search can come back empty even when a record exists. Check the source status and the date of each result before drawing conclusions.
+
+| Source | What to keep in mind |
+| --- | --- |
+| crt.sh | If you get an HTTP 502 error, try again later. Cert Spotter can still show unexpired certificates. |
+| mnemonic Passive DNS | Coverage varies. A query returns up to 200 records. |
+| InternetDB | Records can be weeks old. CVE matches come from software versions and carry low confidence. |
+| OTX | Anyone in the community can submit a report. Check the original evidence. For allow-listed items, the app counts pulses without importing them. |
+| VirusTotal | The collector waits when it reaches the free key limit of four requests per minute. |
+| HackerTarget and GreyNoise | HackerTarget’s free tier allows 50 queries a day. GreyNoise Community supports IPv4 and has daily limits. The app reports quota errors. |
+| DNS block lists | Some providers, including Spamhaus, reject queries from large public resolvers. The app reports these refusals as errors. |
+| Malpedia | Claims about who was behind an attack are assessments based on published research. |
+| GLEIF | Several companies can share a name. Check the registry details before choosing a match. |
+
+The app does not yet support shared workspaces, direct uploads to TAXII servers or direct PDF export.
 
 ## Development
 
@@ -366,16 +344,24 @@ npm ci && npm test && npm run typecheck
 npm run bundle         # build the UI into the Python package
 ```
 
-[docs/releasing.md](docs/releasing.md) covers building the installer and
-publishing a release. See also [docs/architecture.md](docs/architecture.md),
-[docs/plugins.md](docs/plugins.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+To build a collector, run `strxeye plugins new NAME`. This creates a sample package and a test.
+The app only loads a plugin after you approve that specific version in the desktop app or CLI.
+
+[Architecture](docs/architecture.md) · [Plugins](docs/plugins.md) · [Building a release](docs/releasing.md) · [Contributing](CONTRIBUTING.md)
 
 ## Responsible use
 
-STRX EYE is for security research, incident response, journalism and authorised
-assessments. Only use direct collection against systems you are authorised to
-contact, and follow each source's terms of use.
+Use STRX EYE for security research, incident response, journalism and authorized assessments.
+Only run direct checks on systems you have permission to contact. Follow each source’s terms of use.
+
+## Feedback
+
+If you ran into a problem, [open an issue](https://github.com/8BMW/StrxEye/issues) with your operating system,
+app version and what you expected to happen. Leave out API keys and private case data.
+For security issues, follow the [security policy](SECURITY.md).
+
+If you found STRX EYE useful, consider giving it a star on GitHub.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+STRX EYE is available under the [MIT License](LICENSE).
